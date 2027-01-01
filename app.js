@@ -168,7 +168,7 @@ async function callTutorAPI({ mode, message = "", quizCount = 3 }) {
       return null;
     }
 
-    setEmotion(data.emotion || "idle");
+    setEmotion(data.mood || data.emotion || "idle");
     return data;
   } catch (err) {
     setEmotion("sad");
@@ -188,7 +188,23 @@ async function renderDemoQuiz(type, count) {
 
   const wrapper = addMessage("bot", data.reply || `${label} ${count}문제다냥! 풀어보자옹.`);
 
-  (data.quiz || []).forEach((qData, qIdx) => {
+  // 백엔드 응답 키(quizzes, question, answerIndex, explanation)를 기존 구조에 맞게 통일
+  const rawQuizzes = Array.isArray(data.quizzes)
+    ? data.quizzes
+    : Array.isArray(data.quiz)
+    ? data.quiz
+    : [];
+
+  const normalizedQuizzes = rawQuizzes.map((item) => ({
+    q: item.question || item.q || "문제 내용 없음",
+    options: Array.isArray(item.options) ? item.options : [],
+    answer: Number.isFinite(Number(item.answerIndex))
+      ? Number(item.answerIndex)
+      : Number(item.answer) || 0,
+    explain: item.explanation || item.explain || "",
+  }));
+
+  normalizedQuizzes.forEach((qData, qIdx) => {
     const card = document.createElement("div");
     card.className = "quiz-card";
     card.innerHTML = `<strong>[Q${qIdx + 1}] ${qData.q}</strong>`;
@@ -197,7 +213,7 @@ async function renderDemoQuiz(type, count) {
     optWrap.className = "quiz-options";
 
     let solved = false;
-    (qData.options || []).forEach((opt, idx) => {
+    qData.options.forEach((opt, idx) => {
       const btn = document.createElement("button");
       btn.className = "quiz-opt";
       btn.textContent = `${idx + 1}. ${opt}`;

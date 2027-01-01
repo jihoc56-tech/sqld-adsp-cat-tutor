@@ -100,7 +100,7 @@ export default async function handler(req, res) {
 
     // 1. 내 API 키에서 실제로 사용 가능한 텍스트 모델 목록을 자동 조회 (404 원천 방지)
     const listRes = await fetch(
-      `[https://generativelanguage.googleapis.com/v1beta/models?key=$](https://generativelanguage.googleapis.com/v1beta/models?key=$){apiKey}`
+      `https://generativelanguage.googleapis.com/v1beta/models?key=$(https://generativelanguage.googleapis.com/v1beta/models?key=$){apiKey}`
     );
     if (!listRes.ok) {
       const listErr = await listRes.text();

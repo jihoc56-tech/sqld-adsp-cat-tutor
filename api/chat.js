@@ -33,6 +33,7 @@ export default async function handler(req, res) {
         subject,
         mode,
         quizCount: mode === "chat" ? 0 : safeQuizCount,
+        message: cleanMessage.slice(0, 100),
         timestamp: new Date().toISOString(),
       })
     );

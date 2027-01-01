@@ -1,3 +1,4 @@
+<img width="2880" height="1508" alt="고양이튜터" src="https://github.com/user-attachments/assets/9ecf349e-ff2d-46d2-8bad-e435425eb7a8" />
 # 🐾 냥코랩 (Nyanko Lab) — SQLD · ADsP AI 튜터
 
 SQLD·ADsP 수험생을 위한 AI 개념 학습 및 퀴즈 생성 웹 서비스입니다.  

@@ -1,346 +1,331 @@
-// ===== 냥코랩 (Nyanko Lab) 프론트엔드 app.js =====
-(() => {
-  // 상태 관리
-  const state = {
-    subject: localStorage.getItem("nyanko_subject") || "SQLD",
-    theme: localStorage.getItem("nyanko_theme") || "light",
-    history: [],
-    wrongNotes: JSON.parse(localStorage.getItem("nyanko_wrong_notes") || "[]"),
-    isLoading: false,
+const STORAGE_KEYS = {
+  theme: "nyanko_theme",
+  wrong: "nyanko_wrong_notes",
+};
+
+const MOOD_TEXT = {
+  idle: "공부할 준비 됐다냥!",
+  thinking: "열심히 생각 중이다냥...",
+  happy: "정답이다냥! 최고다옹!",
+  sad: "아쉽다냥... 오답노트에 저장했다냥.",
+  strict: "공부 범위 밖 질문은 안 된다냥!",
+  excited: "문제 출제 시작! 집중하라냥!",
+};
+
+const state = {
+  subject: "SQLD",
+  emotion: "idle",
+  theme: localStorage.getItem(STORAGE_KEYS.theme) || "light",
+  wrongNotes: JSON.parse(localStorage.getItem(STORAGE_KEYS.wrong) || "[]"),
+  history: [],
+};
+
+// 6종 표정 SVG 고양이
+function getCatSVG(emotion = "idle") {
+  const faces = {
+    idle: `
+      <circle cx="42" cy="58" r="4" fill="var(--cat-stroke)"/>
+      <circle cx="78" cy="58" r="4" fill="var(--cat-stroke)"/>
+      <path d="M54 70 Q60 75 66 70" fill="none" stroke="var(--cat-stroke)" stroke-width="3" stroke-linecap="round"/>
+    `,
+    thinking: `
+      <circle cx="42" cy="57" r="3.5" fill="var(--cat-stroke)"/>
+      <circle cx="78" cy="57" r="3.5" fill="var(--cat-stroke)"/>
+      <path d="M53 72 L67 70" fill="none" stroke="var(--cat-stroke)" stroke-width="3" stroke-linecap="round"/>
+      <text x="86" y="34" font-size="16" font-weight="700" fill="var(--cat-stroke)">?</text>
+    `,
+    happy: `
+      <path d="M35 60 Q42 52 49 60" fill="none" stroke="var(--cat-stroke)" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M71 60 Q78 52 85 60" fill="none" stroke="var(--cat-stroke)" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M50 69 Q60 79 70 69" fill="none" stroke="var(--cat-stroke)" stroke-width="3" stroke-linecap="round"/>
+      <ellipse cx="32" cy="67" rx="6" ry="3.5" fill="var(--cat-cheek)"/>
+      <ellipse cx="88" cy="67" rx="6" ry="3.5" fill="var(--cat-cheek)"/>
+    `,
+    sad: `
+      <path d="M35 55 L48 61" fill="none" stroke="var(--cat-stroke)" stroke-width="3" stroke-linecap="round"/>
+      <path d="M85 55 L72 61" fill="none" stroke="var(--cat-stroke)" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="42" cy="62" r="2.8" fill="var(--cat-stroke)"/>
+      <circle cx="78" cy="62" r="2.8" fill="var(--cat-stroke)"/>
+      <path d="M53 75 Q60 69 67 75" fill="none" stroke="var(--cat-stroke)" stroke-width="3" stroke-linecap="round"/>
+    `,
+    strict: `
+      <path d="M34 52 L49 58" fill="none" stroke="var(--cat-stroke)" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M86 52 L71 58" fill="none" stroke="var(--cat-stroke)" stroke-width="3.4" stroke-linecap="round"/>
+      <circle cx="42" cy="60" r="3.5" fill="var(--cat-stroke)"/>
+      <circle cx="78" cy="60" r="3.5" fill="var(--cat-stroke)"/>
+      <path d="M54 73 L66 73" fill="none" stroke="var(--cat-stroke)" stroke-width="3.2" stroke-linecap="round"/>
+    `,
+    excited: `
+      <polygon points="42,50 44,56 50,56 45,60 47,66 42,62 37,66 39,60 34,56 40,56" fill="var(--cat-stroke)"/>
+      <polygon points="78,50 80,56 86,56 81,60 83,66 78,62 73,66 75,60 70,56 76,56" fill="var(--cat-stroke)"/>
+      <path d="M52 70 Q60 78 68 70" fill="none" stroke="var(--cat-stroke)" stroke-width="3" stroke-linecap="round"/>
+    `,
   };
 
-  // DOM 요소 유연 탐색
-  const $ = (selectors) => document.querySelector(selectors);
+  return `
+    <svg viewBox="0 0 120 100" xmlns="http://www.w3.org/2000/svg">
+      <path d="M26 42 L20 14 L46 28 Q60 24 74 28 L100 14 L94 42 Q104 54 100 70 Q94 90 60 90 Q26 90 20 70 Q16 54 26 42 Z"
+            fill="var(--cat-fill)" stroke="var(--cat-stroke)" stroke-width="3.5" stroke-linejoin="round"/>
+      <path d="M12 60 L26 62 M12 69 L26 68 M94 62 L108 60 M94 68 L108 69"
+            stroke="var(--cat-stroke)" stroke-width="2.2" stroke-linecap="round"/>
+      <polygon points="56,64 64,64 60,68" fill="var(--cat-stroke)"/>
+      ${faces[emotion] || faces.idle}
+    </svg>
+  `;
+}
 
-  const chatContainer =
-    $("#chat-messages") ||
-    $(".chat-messages") ||
-    $("#messages") ||
-    $(".messages") ||
-    $("#chat-box") ||
-    $(".chat-box");
+function setEmotion(emotion) {
+  state.emotion = emotion;
+  document.getElementById("catAvatarDesktop").innerHTML = getCatSVG(emotion);
+  document.getElementById("catAvatarMobile").innerHTML = getCatSVG(emotion);
+  document.getElementById("catMoodText").textContent = MOOD_TEXT[emotion] || MOOD_TEXT.idle;
+}
 
-  const chatForm =
-    $("#chat-form") ||
-    $(".chat-form") ||
-    $("form");
+function applyTheme(theme) {
+  state.theme = theme;
+  document.documentElement.setAttribute("data-theme", theme);
+  localStorage.setItem(STORAGE_KEYS.theme, theme);
+  document.querySelectorAll("[data-theme-btn]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.themeBtn === theme);
+  });
+}
 
-  const messageInput =
-    $("#message-input") ||
-    $("#chat-input") ||
-    $(".chat-input") ||
-    $("textarea") ||
-    $('input[type="text"]');
+function addMessage(role, text) {
+  const feed = document.getElementById("chatFeed");
+  const el = document.createElement("div");
+  el.className = `msg ${role}`;
+  el.textContent = text;
+  feed.appendChild(el);
+  feed.scrollTop = feed.scrollHeight;
+  return el;
+}
 
-  const sendBtn =
-    $("#send-btn") ||
-    $(".send-btn") ||
-    $('button[type="submit"]');
+function saveWrongNote(item) {
+  state.wrongNotes.unshift({
+    id: Date.now() + Math.random(),
+    subject: state.subject,
+    ...item,
+  });
+  localStorage.setItem(STORAGE_KEYS.wrong, JSON.stringify(state.wrongNotes));
+  renderWrongNotes();
+}
 
-  const mockCountInput =
-    $("#quiz-count") ||
-    $("#mock-count") ||
-    $('input[type="number"]') ||
-    $("select");
+function renderWrongNotes() {
+  const list = document.getElementById("wrongList");
+  const badge = document.getElementById("wrongCountBadge");
+  badge.textContent = state.wrongNotes.length;
 
-  const mockGenBtn =
-    $("#generate-mock-btn") ||
-    $("#mock-btn") ||
-    Array.from(document.querySelectorAll("button")).find((b) =>
-      b.textContent.trim().includes("생성")
-    );
-
-  const wrongNoteCountEl =
-    $("#wrong-note-count") ||
-    $(".wrong-note-count") ||
-    $(".badge");
-
-  // 테마 적용
-  function applyTheme(theme) {
-    state.theme = theme;
-    localStorage.setItem("nyanko_theme", theme);
-    document.body.dataset.theme = theme;
-    if (theme === "dark") {
-      document.body.classList.add("dark", "dark-mode");
-    } else {
-      document.body.classList.remove("dark", "dark-mode");
-    }
+  if (!state.wrongNotes.length) {
+    list.innerHTML = `<div class="wrong-item"><p>아직 저장된 오답이 없다냥. 완벽하다옹!</p></div>`;
+    return;
   }
 
-  // 오답노트 카운트 업데이트
-  function updateWrongNoteCount() {
-    if (wrongNoteCountEl) {
-      wrongNoteCountEl.textContent = String(state.wrongNotes.length);
-    }
-  }
+  list.innerHTML = state.wrongNotes
+    .map(
+      (n) => `
+      <div class="wrong-item">
+        <div class="wrong-item-top">
+          <span>${n.subject}</span>
+          <button class="chip-btn" onclick="deleteWrongNote(${n.id})">삭제</button>
+        </div>
+        <strong>${n.q}</strong>
+        <p class="subtitle">정답: ${n.options[n.answer]}</p>
+        <p style="font-size:0.84rem;">${n.explain}</p>
+      </div>
+    `
+    )
+    .join("");
+}
 
-  // 스크롤 맨 아래로
-  function scrollToBottom() {
-    if (!chatContainer) return;
-    chatContainer.scrollTop = chatContainer.scrollHeight;
-  }
+window.deleteWrongNote = function (id) {
+  state.wrongNotes = state.wrongNotes.filter((n) => n.id !== id);
+  localStorage.setItem(STORAGE_KEYS.wrong, JSON.stringify(state.wrongNotes));
+  renderWrongNotes();
+};
 
-  // 말풍선 추가
-  function addMessage(role, text, extraNode = null) {
-    if (!chatContainer) return null;
+// 공통 API 호출 함수
+async function callTutorAPI({ mode, message = "", quizCount = 3 }) {
+  setEmotion("thinking");
 
-    const msgDiv = document.createElement("div");
-    msgDiv.className = `message ${role === "user" ? "user-message" : "assistant-message bot-message"}`;
-
-    const bubble = document.createElement("div");
-    bubble.className = "message-content bubble";
-    bubble.style.whiteSpace = "pre-wrap";
-    bubble.textContent = text;
-    msgDiv.appendChild(bubble);
-
-    if (extraNode) {
-      msgDiv.appendChild(extraNode);
-    }
-
-    chatContainer.appendChild(msgDiv);
-    scrollToBottom();
-    return msgDiv;
-  }
-
-  // 오답노트 저장
-  function saveWrongNote(q) {
-    const exists = state.wrongNotes.some((item) => item.question === q.question);
-    if (!exists) {
-      state.wrongNotes.push({
+  try {
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
         subject: state.subject,
-        question: q.question,
-        options: q.options || [],
-        answerIndex: q.answerIndex,
-        explanation: q.explanation || "",
-        savedAt: new Date().toISOString(),
-      });
-      localStorage.setItem("nyanko_wrong_notes", JSON.stringify(state.wrongNotes));
-      updateWrongNoteCount();
+        mode,
+        message,
+        quizCount,
+        history: state.history.slice(-6),
+      }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      setEmotion("sad");
+      addMessage("bot", data.reply || "오류가 발생했다냥. 잠시 후 다시 시도해줘!");
+      return null;
     }
+
+    setEmotion(data.emotion || "idle");
+    return data;
+  } catch (err) {
+    setEmotion("sad");
+    addMessage("bot", "서버와 연결되지 않았다냥! Vercel 배포 주소를 확인해줘.");
+    return null;
   }
+}
 
-  // ===== 퀴즈 / 모의고사 카드 렌더링 (핵심) =====
-  function renderQuizzes(quizzes) {
-    if (!chatContainer || !Array.isArray(quizzes) || quizzes.length === 0) return;
+// 실제 AI 문제 · 모의고사 생성
+async function renderDemoQuiz(type, count) {
+  const label = type === "mock" ? `${state.subject} 모의고사` : `${state.subject} 연관 개념 문제`;
+  const loadingMsg = addMessage("bot", `${label} ${count}문제를 출제 중이다냥...`);
 
-    const wrapper = document.createElement("div");
-    wrapper.className = "quiz-list";
-    wrapper.style.cssText = "display:flex;flex-direction:column;gap:12px;margin:10px 0 18px 0;width:100%;max-width:720px;";
+  const data = await callTutorAPI({ mode: type, quizCount: count });
+  loadingMsg.remove();
+  if (!data) return;
 
-    quizzes.forEach((q, idx) => {
-      const card = document.createElement("div");
-      card.className = "quiz-card";
-      card.style.cssText =
-        "background:var(--card-bg, #ffffff);color:var(--text-color, #1f2937);border:1px solid #d1d5db;border-radius:14px;padding:16px;box-shadow:0 2px 6px rgba(0,0,0,0.05);";
+  const wrapper = addMessage("bot", data.reply || `${label} ${count}문제다냥! 풀어보자옹.`);
 
-      const title = document.createElement("p");
-      title.style.cssText = "font-weight:700;font-size:15px;line-height:1.5;margin:0 0 12px 0;";
-      title.textContent = `Q${idx + 1}. ${q.question || "문제 내용 없음"}`;
-      card.appendChild(title);
+  (data.quiz || []).forEach((qData, qIdx) => {
+    const card = document.createElement("div");
+    card.className = "quiz-card";
+    card.innerHTML = `<strong>[Q${qIdx + 1}] ${qData.q}</strong>`;
 
-      const optionsBox = document.createElement("div");
-      optionsBox.style.cssText = "display:flex;flex-direction:column;gap:8px;";
+    const optWrap = document.createElement("div");
+    optWrap.className = "quiz-options";
 
-      const feedback = document.createElement("div");
-      feedback.style.cssText =
-        "display:none;margin-top:12px;padding:10px 12px;border-radius:10px;font-size:14px;line-height:1.5;";
-
-      const options = Array.isArray(q.options) ? q.options : [];
-      let answered = false;
-
-      options.forEach((opt, optIdx) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.textContent = `${optIdx + 1}. ${opt}`;
-        btn.style.cssText =
-          "width:100%;text-align:left;padding:10px 12px;border:1px solid #d1d5db;border-radius:10px;background:#f9fafb;color:#111827;font-size:14px;cursor:pointer;transition:all 0.15s ease;";
-
-        btn.addEventListener("mouseenter", () => {
-          if (!answered) btn.style.background = "#eff6ff";
-        });
-        btn.addEventListener("mouseleave", () => {
-          if (!answered) btn.style.background = "#f9fafb";
-        });
-
-        btn.addEventListener("click", () => {
-          if (answered) return;
-          answered = true;
-
-          const isCorrect = optIdx === Number(q.answerIndex);
-          const allBtns = optionsBox.querySelectorAll("button");
-
-          allBtns.forEach((b, i) => {
-            b.style.cursor = "default";
-            if (i === Number(q.answerIndex)) {
-              b.style.background = "#dcfce7";
-              b.style.borderColor = "#16a34a";
-              b.style.fontWeight = "600";
-            } else if (i === optIdx && !isCorrect) {
-              b.style.background = "#fee2e2";
-              b.style.borderColor = "#dc2626";
-            }
-          });
-
-          feedback.style.display = "block";
-          if (isCorrect) {
-            feedback.style.background = "#dcfce7";
-            feedback.style.color = "#166534";
-            feedback.textContent = `정답이다냥! ${q.explanation || ""}`;
-          } else {
-            feedback.style.background = "#fee2e2";
-            feedback.style.color = "#991b1b";
-            feedback.textContent = `아쉽다냥! 정답은 ${Number(q.answerIndex) + 1}번이다냥. ${q.explanation || ""}`;
-            saveWrongNote(q);
+    let solved = false;
+    (qData.options || []).forEach((opt, idx) => {
+      const btn = document.createElement("button");
+      btn.className = "quiz-opt";
+      btn.textContent = `${idx + 1}. ${opt}`;
+      btn.onclick = () => {
+        if (solved) return;
+        solved = true;
+        if (idx === qData.answer) {
+          btn.classList.add("correct");
+          setEmotion("happy");
+        } else {
+          btn.classList.add("wrong");
+          if (optWrap.children[qData.answer]) {
+            optWrap.children[qData.answer].classList.add("correct");
           }
-
-          scrollToBottom();
-        });
-
-        optionsBox.appendChild(btn);
-      });
-
-      card.appendChild(optionsBox);
-      card.appendChild(feedback);
-      wrapper.appendChild(card);
+          setEmotion("sad");
+          saveWrongNote(qData);
+        }
+        const ex = document.createElement("p");
+        ex.className = "quiz-explain";
+        ex.textContent = `해설: ${qData.explain}`;
+        card.appendChild(ex);
+      };
+      optWrap.appendChild(btn);
     });
 
-    chatContainer.appendChild(wrapper);
-    scrollToBottom();
-  }
+    card.appendChild(optWrap);
+    wrapper.appendChild(card);
+  });
+}
 
-  // ===== /api/chat 호출 공통 함수 =====
-  async function requestTutor({ message = "", mode = "chat", quizCount = 0 }) {
-    if (state.isLoading) return;
-    state.isLoading = true;
+// 실제 AI 학습 챗봇 응답
+async function handleDemoReply(input) {
+  state.history.push({ role: "user", text: input });
 
-    const loadingMsg = addMessage("assistant", "생각 중이다냥... 🐾");
+  const loadingMsg = addMessage("bot", "생각 중이다냥...");
+  const data = await callTutorAPI({ mode: "chat", message: input });
+  loadingMsg.remove();
+  if (!data) return;
 
-    try {
-      const res = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message,
-          subject: state.subject,
-          mode,
-          quizCount,
-          history: state.history.slice(-6),
-        }),
-      });
+  state.history.push({ role: "model", text: data.reply });
+  addMessage("bot", data.reply);
+}
 
-      const data = await res.json().catch(() => ({}));
+// 이벤트 연결
+document.addEventListener("DOMContentLoaded", () => {
+  applyTheme(state.theme);
+  setEmotion("idle");
+  renderWrongNotes();
+  addMessage("bot", "안녕하다냥! SQLD / ADsP 전담 고양이 튜터다옹.\n왼쪽(또는 모바일 메뉴)에서 과목, 화이트/블랙 테마, 원하는 문제 수를 골라보자냥!");
 
-      if (loadingMsg) loadingMsg.remove();
-
-      if (!res.ok) {
-        addMessage("assistant", data.reply || "오류가 났다냥. 잠시 후 다시 시도해줘!");
-        return;
-      }
-
-      // 답변 말풍선 표시
-      const replyText = data.reply || "좋다냥! 계속 공부해보자냥.";
-      addMessage("assistant", replyText);
-
-      // 히스토리 저장
-      if (message) state.history.push({ role: "user", content: message });
-      state.history.push({ role: "assistant", content: replyText });
-
-      // 퀴즈 배열이 있으면 화면에 카드로 렌더링!
-      if (Array.isArray(data.quizzes) && data.quizzes.length > 0) {
-        renderQuizzes(data.quizzes);
-      }
-    } catch (err) {
-      if (loadingMsg) loadingMsg.remove();
-      addMessage("assistant", "네트워크 오류가 났다냥. 인터넷 연결을 확인해줘!");
-      console.error(err);
-    } finally {
-      state.isLoading = false;
-    }
-  }
-
-  // ===== 이벤트 연결 =====
-  // 1. 일반 질문 전송
-  function handleSend(e) {
-    if (e) e.preventDefault();
-    if (!messageInput) return;
-    const text = messageInput.value.trim();
-    if (!text) return;
-
-    messageInput.value = "";
-    addMessage("user", text);
-    requestTutor({ message: text, mode: "chat", quizCount: 0 });
-  }
-
-  if (chatForm) {
-    chatForm.addEventListener("submit", handleSend);
-  } else if (sendBtn) {
-    sendBtn.addEventListener("click", handleSend);
-  }
-
-  if (messageInput) {
-    messageInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        handleSend();
-      }
-    });
-  }
-
-  // 2. 모의고사 생성 버튼
-  if (mockGenBtn) {
-    mockGenBtn.addEventListener("click", () => {
-      const count = mockCountInput ? Math.min(Math.max(Number(mockCountInput.value) || 5, 1), 10) : 5;
-      addMessage("user", `${state.subject} 실전 모의고사 ${count}문제 생성해줘!`);
-      requestTutor({
-        message: `${state.subject} 실전 모의고사 ${count}문제`,
-        mode: "mock",
-        quizCount: count,
-      });
-    });
-  }
-
-  // 3. 과목 / 테마 버튼 자동 연결
-  document.querySelectorAll("button").forEach((btn) => {
-    const label = btn.textContent.trim();
-
-    if (label === "SQLD" || label === "ADsP") {
-      btn.addEventListener("click", () => {
-        state.subject = label;
-        localStorage.setItem("nyanko_subject", label);
-        addMessage("assistant", `${label} 학습 모드로 전환했다냥! 무엇이든 물어보라냥.`);
-      });
-    } else if (label === "화이트") {
-      btn.addEventListener("click", () => applyTheme("light"));
-    } else if (label === "블랙") {
-      btn.addEventListener("click", () => applyTheme("dark"));
-    } else if (label.includes("개념 요약")) {
-      btn.addEventListener("click", () => {
-        const msg = `${state.subject} 핵심 개념을 한눈에 보기 좋게 요약해줘.`;
-        addMessage("user", msg);
-        requestTutor({ message: msg, mode: "chat" });
-      });
-    } else if (label.includes("빈출 비교정리")) {
-      btn.addEventListener("click", () => {
-        const msg = `${state.subject} 시험에 자주 나오는 헷갈리는 개념들을 비교 정리해줘.`;
-        addMessage("user", msg);
-        requestTutor({ message: msg, mode: "chat" });
-      });
-    } else if (label.includes("방금 내용 3문제")) {
-      btn.addEventListener("click", () => {
-        const msg = `방금 다룬 ${state.subject} 내용으로 확인 문제 3개 내줘!`;
-        addMessage("user", msg);
-        requestTutor({ message: msg, mode: "related", quizCount: 3 });
-      });
-    } else if (label.includes("범위 외 테스트")) {
-      btn.addEventListener("click", () => {
-        const msg = `오늘 저녁 메뉴 추천해줘.`;
-        addMessage("user", msg);
-        requestTutor({ message: msg, mode: "chat" });
-      });
-    }
+  // 테마 버튼
+  document.querySelectorAll("[data-theme-btn]").forEach((btn) => {
+    btn.addEventListener("click", () => applyTheme(btn.dataset.themeBtn));
+  });
+  document.getElementById("quickThemeBtn").addEventListener("click", () => {
+    applyTheme(state.theme === "light" ? "dark" : "light");
   });
 
-  // 초기 실행
-  applyTheme(state.theme);
-  updateWrongNoteCount();
-})();
+  // 과목 버튼
+  document.querySelectorAll("[data-subject]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.subject = btn.dataset.subject;
+      document.querySelectorAll("[data-subject]").forEach((b) => b.classList.toggle("active", b === btn));
+      document.getElementById("currentSubjectTitle").textContent = `${state.subject} 학습 모드`;
+      setEmotion("idle");
+    });
+  });
+
+  // 탭 전환
+  document.querySelectorAll(".nav-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.tab;
+      document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${target}`));
+      closeSidebar();
+    });
+  });
+
+  // 문제 생성
+  document.getElementById("generateQuizBtn").addEventListener("click", () => {
+    const type = document.getElementById("quizType").value;
+    const count = Math.max(1, Math.min(50, Number(document.getElementById("quizCount").value) || 3));
+    renderDemoQuiz(type, count);
+    closeSidebar();
+  });
+
+  // 빠른 버튼
+  document.querySelectorAll(".chip-btn[data-prompt], .chip-btn[data-action]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (btn.dataset.action === "quick-quiz") {
+        renderDemoQuiz("related", 3);
+      } else {
+        addMessage("user", btn.dataset.prompt);
+        handleDemoReply(btn.dataset.prompt);
+      }
+    });
+  });
+
+  // 채팅 전송
+  document.getElementById("chatForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const inputEl = document.getElementById("chatInput");
+    const text = inputEl.value.trim();
+    if (!text) return;
+    inputEl.value = "";
+    addMessage("user", text);
+    handleDemoReply(text);
+  });
+
+  // 오답노트 비우기
+  document.getElementById("clearWrongBtn").addEventListener("click", () => {
+    state.wrongNotes = [];
+    localStorage.setItem(STORAGE_KEYS.wrong, "[]");
+    renderWrongNotes();
+  });
+
+  // 모바일 사이드바
+  const sidebar = document.getElementById("sidebar");
+  const backdrop = document.getElementById("backdrop");
+  const openSidebar = () => {
+    sidebar.classList.add("open");
+    backdrop.classList.add("open");
+  };
+  const closeSidebar = () => {
+    sidebar.classList.remove("open");
+    backdrop.classList.remove("open");
+  };
+  document.getElementById("openSidebarBtn").addEventListener("click", openSidebar);
+  document.getElementById("closeSidebarBtn").addEventListener("click", closeSidebar);
+  backdrop.addEventListener("click", closeSidebar);
+});

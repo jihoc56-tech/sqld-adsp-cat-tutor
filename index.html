@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>냥코랩 | SQLD · ADsP AI 튜터</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 사이드바 (PC) / 드로어 (모바일) -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <span class="brand-dot"></span>
+          <h1>냥코랩</h1>
+        </div>
+        <button class="icon-btn mobile-only" id="closeSidebarBtn" aria-label="메뉴 닫기">✕</button>
+      </div>
+
+      <!-- 고양이 캐릭터 상태 카드 -->
+      <section class="cat-card">
+        <div class="cat-avatar" id="catAvatarDesktop" data-emotion="idle"></div>
+        <div class="cat-status">
+          <p class="cat-name">튜터 냥이</p>
+          <p class="cat-mood" id="catMoodText">공부할 준비 됐다냥!</p>
+        </div>
+      </section>
+
+      <!-- 과목 전환 -->
+      <div class="control-group">
+        <label class="group-label">학습 과목</label>
+        <div class="segmented" role="group" aria-label="과목 선택">
+          <button class="seg-btn active" data-subject="SQLD">SQLD</button>
+          <button class="seg-btn" data-subject="ADsP">ADsP</button>
+        </div>
+      </div>
+
+      <!-- 화면 테마 (화이트 / 블랙) -->
+      <div class="control-group">
+        <label class="group-label">화면 테마</label>
+        <div class="segmented" role="group" aria-label="테마 선택">
+          <button class="seg-btn active" data-theme-btn="light">화이트</button>
+          <button class="seg-btn" data-theme-btn="dark">블랙</button>
+        </div>
+      </div>
+
+      <!-- 메뉴 탭 -->
+      <nav class="nav-menu">
+        <button class="nav-btn active" data-tab="chat">AI 학습 튜터</button>
+        <button class="nav-btn" data-tab="wrong">
+          오답노트 <span class="badge" id="wrongCountBadge">0</span>
+        </button>
+      </nav>
+
+      <!-- 문제 / 모의고사 생성 패널 -->
+      <section class="quiz-builder">
+        <label class="group-label">문제 · 모의고사 생성</label>
+        <div class="builder-row">
+          <select id="quizType" class="input-field">
+            <option value="related">방금 배운 개념 문제</option>
+            <option value="mock">전체 범위 모의고사</option>
+          </select>
+        </div>
+        <div class="builder-row">
+          <input
+            type="number"
+            id="quizCount"
+            class="input-field"
+            min="1"
+            max="50"
+            value="3"
+            placeholder="문제 수 (1~50)"
+          />
+          <button class="primary-btn" id="generateQuizBtn">생성</button>
+        </div>
+      </section>
+    </aside>
+
+    <!-- 모바일 사이드바 배경 -->
+    <div class="backdrop" id="backdrop"></div>
+
+    <!-- 메인 영역 -->
+    <main class="main-area">
+      <!-- 상단 바 (모바일에서 미니 고양이 표정 + 메뉴 버튼 표시) -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-only" id="openSidebarBtn" aria-label="메뉴 열기">☰</button>
+          <div class="mini-cat mobile-only" id="catAvatarMobile" data-emotion="idle"></div>
+          <div>
+            <h2 id="currentSubjectTitle">SQLD 학습 모드</h2>
+            <p class="subtitle">학습 범위 외 질문은 정중히 거절한다냥</p>
+          </div>
+        </div>
+        <button class="icon-btn" id="quickThemeBtn" title="화이트/블랙 전환" aria-label="테마 전환">◐</button>
+      </header>
+
+      <!-- 탭 1: 채팅 & 퀴즈 화면 -->
+      <section class="tab-panel active" id="tab-chat">
+        <div class="chat-feed" id="chatFeed"></div>
+
+        <!-- 빠른 학습 버튼 -->
+        <div class="quick-actions">
+          <button class="chip-btn" data-prompt="핵심 개념 요약해줘">개념 요약</button>
+          <button class="chip-btn" data-prompt="시험에 자주 나오는 비교 정리해줘">빈출 비교정리</button>
+          <button class="chip-btn" data-action="quick-quiz">방금 내용 3문제</button>
+          <button class="chip-btn" data-prompt="오늘 저녁 메뉴 추천해줘">범위 외 테스트</button>
+        </div>
+
+        <!-- 입력창 -->
+        <form class="chat-input-bar" id="chatForm">
+          <input
+            type="text"
+            id="chatInput"
+            placeholder="SQLD / ADsP 개념이나 문제를 물어보세요..."
+            autocomplete="off"
+          />
+          <button type="submit" class="primary-btn">전송</button>
+        </form>
+      </section>
+
+      <!-- 탭 2: 오답노트 화면 -->
+      <section class="tab-panel" id="tab-wrong">
+        <div class="wrong-header">
+          <div>
+            <h3>저장된 오답노트</h3>
+            <p class="subtitle">틀린 문제는 자동으로 여기에 모인다냥</p>
+          </div>
+          <button class="chip-btn danger" id="clearWrongBtn">전체 비우기</button>
+        </div>
+        <div class="wrong-list" id="wrongList"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

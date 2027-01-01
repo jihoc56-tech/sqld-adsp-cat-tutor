@@ -5,7 +5,7 @@ SQLD·ADsP 수험생을 위한 AI 개념 학습 및 퀴즈 생성 웹 서비스�
 
 - **개발 기간:** 2026.12 – 2027.01 (1인 개발)
 - **기술 스택:** HTML5, CSS3, Vanilla JS, LocalStorage, Vercel Serverless Functions, Google Gemini API (`v1beta`), Git/GitHub
-- **배포 링크:** https://sqld-adsp-cat-tutor-git-main-team-nyanko-lab.vercel.app/
+- **배포 링크:** https://sqld-adsp-cat-tutor.vercel.app *(실제 주소로 변경)*
 - **저장소:** https://github.com/jihoc56-tech/sqld-adsp-cat-tutor
 
 ---
@@ -34,7 +34,9 @@ SQLD·ADsP 수험생을 위한 AI 개념 학습 및 퀴즈 생성 웹 서비스�
 ---
 
 ## 향후 보완 계획
-- **로그인 환경 구축:** OAuth/이메일 인증 및 DB(Supabase 등) 연
+- **로그인 환경 구축:** OAuth/이메일 인증 및 DB(Supabase 등) 연동을 통해 `LocalStorage` 기반의 기기 종속 한계 개선
+- **학습 분석 기능:** 누적 정답률 기반 취약 단원 시각화 리포트 추가
+- **운영 안정화:** API 호출 횟수 제한(Rate Limiting) 적용 및 중복 배포 환경 정리
 
 ## 📂 프로젝트 구조
 

@@ -98,10 +98,16 @@ export default async function handler(req, res) {
       },
     };
 
-    // 1. 내 API 키에서 실제로 사용 가능한 텍스트 모델 목록을 자동 조회 (404 원천 방지)
+    // 1. x-goog-api-key 헤더로 사용 가능한 텍스트 모델 목록 자동 조회
     const listRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models?key=$(https://generativelanguage.googleapis.com/v1beta/models?key=$){apiKey}`
+      "https://generativelanguage.googleapis.com/v1beta/models",
+      {
+        headers: {
+          "x-goog-api-key": apiKey,
+        },
+      }
     );
+
     if (!listRes.ok) {
       const listErr = await listRes.text();
       throw new Error(`Failed to list models (${listRes.status}): ${listErr}`);
@@ -129,20 +135,26 @@ export default async function handler(req, res) {
     ].slice(0, 3);
 
     if (candidateModels.length === 0) {
-      throw new Error("No compatible generateContent models available for this API key.");
+      throw new Error(
+        "No compatible generateContent models available for this API key."
+      );
     }
 
     let geminiRes;
     let lastError = "";
     let usedModel = "";
 
+    // 2. x-goog-api-key 헤더로 모델 호출
     for (const model of candidateModels) {
       usedModel = model;
       geminiRes = await fetch(
-        `[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){model}:generateContent?key=${apiKey}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey,
+          },
           body: JSON.stringify(payload),
         }
       );
@@ -160,7 +172,7 @@ export default async function handler(req, res) {
     const data = await geminiRes.json();
     const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
 
-    // 혹시 모를 마크다운 백틱 제거 후 안전한 JSON 파싱
+    // 마크다운 백틱 제거 후 안전한 JSON 파싱
     const cleaned = rawText
       .replace(/```json\s*/gi, "")
       .replace(/```/g, "")

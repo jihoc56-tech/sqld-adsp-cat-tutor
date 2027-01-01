@@ -3,7 +3,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = (process.env.GEMINI_API_KEY || "").trim();
   if (!apiKey) {
     console.error("chat_api_error: GEMINI_API_KEY is missing");
     return res.status(500).json({ error: "Server API key is not configured." });
@@ -18,8 +18,11 @@ export default async function handler(req, res) {
       history = [],
     } = req.body || {};
 
+    const cleanMessage = String(message || "").trim();
+    const safeQuizCount = Math.min(Math.max(Number(quizCount) || 3, 1), 10);
+
     // 입력 검증
-    if (!message && mode === "chat") {
+    if (!cleanMessage && mode === "chat") {
       return res.status(400).json({ error: "Message is required." });
     }
 
@@ -29,7 +32,7 @@ export default async function handler(req, res) {
         event: "tutor_request",
         subject,
         mode,
-        quizCount: Number(quizCount) || 0,
+        quizCount: mode === "chat" ? 0 : safeQuizCount,
         timestamp: new Date().toISOString(),
       })
     );
@@ -56,20 +59,25 @@ export default async function handler(req, res) {
   ]
 }
 - mode가 "chat"이면 quizzes는 빈 배열 [] 로 둔다.
-- mode가 "related" 또는 "mock"이면 요청한 문제 수(${quizCount || 3}문제)만큼 quizzes 배열에 채워 넣는다.
+- mode가 "related" 또는 "mock"이면 요청한 문제 수(${safeQuizCount}문제)만큼 quizzes 배열에 채워 넣는다.
 `.trim();
 
     const userPrompt =
       mode === "mock"
-        ? `${subject} 실전 모의고사 ${quizCount || 3}문제를 생성해줘.`
+        ? `${subject} 실전 모의고사 ${safeQuizCount}문제를 생성해줘.`
         : mode === "related"
-          ? `방금 다룬 내용(${message})과 관련된 ${subject} 확인 문제 ${quizCount || 3}개를 생성해줘.`
-          : `[과목: ${subject}] 질문: ${message}`;
+          ? `방금 다룬 내용(${cleanMessage || subject})과 관련된 ${subject} 확인 문제 ${safeQuizCount}개를 생성해줘.`
+          : `[과목: ${subject}] 질문: ${cleanMessage}`;
 
     const safeHistory = Array.isArray(history)
       ? history.slice(-6).map((item) => ({
-          role: item.role === "assistant" || item.role === "model" ? "model" : "user",
-          parts: [{ text: String(item.content || item.text || "").slice(0, 1000) }],
+          role:
+            item.role === "assistant" || item.role === "model"
+              ? "model"
+              : "user",
+          parts: [
+            { text: String(item.content || item.text || "").slice(0, 1000) },
+          ],
         }))
       : [];
 
@@ -90,12 +98,39 @@ export default async function handler(req, res) {
       },
     };
 
-    // 되는 모델을 자동으로 찾아 호출 (404 원천 방지)
+    // 1. 내 API 키에서 실제로 사용 가능한 텍스트 모델 목록을 자동 조회 (404 원천 방지)
+    const listRes = await fetch(
+      `[https://generativelanguage.googleapis.com/v1beta/models?key=$](https://generativelanguage.googleapis.com/v1beta/models?key=$){apiKey}`
+    );
+    if (!listRes.ok) {
+      const listErr = await listRes.text();
+      throw new Error(`Failed to list models (${listRes.status}): ${listErr}`);
+    }
+
+    const listData = await listRes.json();
+    const availableModels = (listData.models || [])
+      .filter((m) => {
+        const methods = m.supportedGenerationMethods || [];
+        const name = (m.name || "").toLowerCase();
+        return (
+          methods.includes("generateContent") &&
+          !name.includes("tts") &&
+          !name.includes("image") &&
+          !name.includes("embedding") &&
+          !name.includes("aqa")
+        );
+      })
+      .map((m) => m.name.replace("models/", ""));
+
+    // flash 계열 우선 선택, 없으면 사용 가능한 첫 모델부터 순차 시도
     const candidateModels = [
-      "gemini-2.5-flash",
-      "gemini-2.0-flash",
-      "gemini-1.5-flash",
-    ];
+      ...availableModels.filter((n) => n.includes("flash")),
+      ...availableModels.filter((n) => !n.includes("flash")),
+    ].slice(0, 3);
+
+    if (candidateModels.length === 0) {
+      throw new Error("No compatible generateContent models available for this API key.");
+    }
 
     let geminiRes;
     let lastError = "";
@@ -104,7 +139,7 @@ export default async function handler(req, res) {
     for (const model of candidateModels) {
       usedModel = model;
       geminiRes = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+        `[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){model}:generateContent?key=${apiKey}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -123,10 +158,9 @@ export default async function handler(req, res) {
     }
 
     const data = await geminiRes.json();
-    const rawText =
-      data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
 
-    // 혹시 모를 마크다운 백틱 제거 후 JSON 파싱
+    // 혹시 모를 마크다운 백틱 제거 후 안전한 JSON 파싱
     const cleaned = rawText
       .replace(/```json\s*/gi, "")
       .replace(/```/g, "")
